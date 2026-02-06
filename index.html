@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeonDeck Pro - YouTube DJ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff00ff;
+            --dark-bg: #0a0a0f;
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: var(--dark-bg);
+            overflow-x: hidden;
+        }
+
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+
+        .turntable-platter {
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #2a2a3e, #1a1a2e);
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.3), inset 0 0 100px rgba(0,0,0,0.8);
+            position: relative;
+            border: 6px solid #0f0f1a;
+            cursor: grab;
+            transition: transform 0.1s linear;
+        }
+
+        .turntable-platter:active { cursor: grabbing; }
+        .turntable-platter.spinning { animation: spin 1.8s linear infinite; }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .vinyl-grooves {
+            position: absolute;
+            inset: 15px;
+            border-radius: 50%;
+            background: repeating-radial-gradient(
+                circle at center,
+                transparent 0px,
+                transparent 2px,
+                rgba(0,0,0,0.3) 2px,
+                rgba(0,0,0,0.3) 3px
+            );
+        }
+
+        .vinyl-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .spindle-hole {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #000;
+            border-radius: 50%;
+        }
+
+        .tone-arm {
+            position: absolute;
+            top: 15px;
+            right: 30px;
+            width: 90px;
+            height: 5px;
+            background: linear-gradient(90deg, #888, #444);
+            transform-origin: right center;
+            transform: rotate(-45deg);
+            transition: transform 0.5s ease;
+            border-radius: 3px;
+        }
+
+        /* .tone-arm.playing { transform: rotate(-15deg); } removed to allow JS control */
+
+        .dj-btn {
+            background: linear-gradient(145deg, #2a2a3e, #1a1a2e);
+            border: 1px solid #333;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .dj-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 243, 255, 0.4);
+            border-color: var(--neon-cyan);
+        }
+
+        .dj-btn.active {
+            background: var(--neon-cyan);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-cyan);
+        }
+
+        .start-btn {
+            background: linear-gradient(135deg, #00f3ff, #ff00ff);
+            color: #000;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            padding: 24px 64px;
+            font-size: 1.5rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.5);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 80px rgba(0, 243, 255, 1);
+        }
+
+        .glass-panel {
+            background: rgba(26, 26, 46, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .playlist-item {
+            background: rgba(255,255,255,0.05);
+            border-left: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .playlist-item:hover {
+            background: rgba(0, 243, 255, 0.1);
+            border-left-color: var(--neon-cyan);
+            transform: translateX(5px);
+        }
+
+        .playlist-item.playing {
+            background: rgba(0, 243, 255, 0.25);
+            border-left-color: var(--neon-cyan);
+        }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .waveform-bar {
+            position: absolute;
+            bottom: 0;
+            background: linear-gradient(to top, var(--neon-cyan), var(--neon-pink));
+            width: 3px;
+            transition: height 0.1s ease;
+        }
+
+        .youtube-player {
+            position: absolute;
+            left: -9999px;
+            width: 1px;
+            height: 1px;
+        }
+
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a0f 100%);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s ease;
+        }
+
+        #start-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            border: 3px solid rgba(0, 243, 255, 0.3);
+            border-top: 3px solid #00f3ff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin-loader 1s linear infinite;
+        }
+
+        @keyframes spin-loader {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="text-gray-300 min-h-screen flex flex-col">
+
+    <!-- Start Screen -->
+    <div id="start-screen">
+        <div class="text-center space-y-8 p-8">
+            <div class="w-32 h-32 mx-auto bg-gradient-to-br from-cyan-500/20 to-purple-500/20 rounded-full flex items-center justify-center border-2 border-cyan-500/50">
+                <svg class="w-16 h-16 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                </svg>
+            </div>
+
+            <div>
+                <h1 class="text-5xl md:text-6xl font-orbitron font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500">
+                    NeonDeck Pro
+                </h1>
+                <p class="text-gray-400 text-lg">YouTube DJ Turntable</p>
+            </div>
+
+            <div class="space-y-4">
+                <button id="start-btn" class="start-btn">Click to Start DJing</button>
+                <p class="text-sm text-gray-500">Browser requires click to enable audio</p>
+            </div>
+
+            <div id="loading-indicator" class="hidden flex flex-col items-center gap-3">
+                <div class="loading-spinner"></div>
+                <span class="text-cyan-400 text-sm">Loading...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-black/80 backdrop-blur-md border-b border-cyan-500/30 p-4 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-cyan-400 to-purple-600 rounded-lg flex items-center justify-center">
+                    <svg class="w-6 h-6 text-black" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-orbitron font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500">NeonDeck Pro</h1>
+            </div>
+            <button onclick="toggleLibrary()" class="dj-btn px-4 py-2 rounded-lg text-sm text-cyan-400">Tracks</button>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-1 p-4 max-w-7xl mx-auto w-full space-y-4">
+
+        <!-- Deck A -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="glass-panel rounded-2xl p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-orbitron font-bold text-cyan-400">DECK A</h2>
+                    <button onclick="loadRandomTrack('A')" class="dj-btn px-3 py-2 rounded text-xs text-cyan-400">Random</button>
+                </div>
+
+                <div class="flex justify-center mb-6 relative">
+                    <div id="platter-A" class="turntable-platter" onmousedown="startScratch('A')" onmouseup="stopScratch('A')" onmouseleave="stopScratch('A')" onmousemove="doScratch('A', event)">
+                        <div class="vinyl-grooves"></div>
+                        <div class="vinyl-label"><div class="spindle-hole"></div></div>
+                    </div>
+                    <div id="tonearm-A" class="tone-arm"></div>
+                </div>
+
+                <div class="text-center mb-4">
+                    <div id="track-info-A" class="text-sm font-bold">Ready</div>
+                    <div class="text-xs text-cyan-600 font-mono mt-1" id="time-A">00:00 / 00:00</div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <button onclick="togglePlay('A')" id="play-A" class="dj-btn py-3 rounded-lg font-bold text-cyan-400">Play</button>
+                    <button onclick="cue('A')" class="dj-btn py-3 rounded-lg font-bold text-yellow-400">Cue</button>
+                    <button onclick="stop('A')" class="dj-btn py-3 rounded-lg font-bold text-red-400">Stop</button>
+                </div>
+
+                <div class="flex items-center gap-3 bg-black/30 p-3 rounded-lg">
+                    <span class="text-xs text-gray-500">Pitch</span>
+                    <input type="range" id="pitch-A" min="0.5" max="1.5" step="0.01" value="1" class="flex-1 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer" oninput="adjustPitch('A', this.value)">
+                    <span class="text-xs font-mono text-cyan-400 w-12 text-right" id="pitch-val-A">0%</span>
+                </div>
+            </div>
+
+            <!-- Deck B -->
+            <div class="glass-panel rounded-2xl p-6 border-pink-500/30">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-orbitron font-bold text-pink-400">DECK B</h2>
+                    <button onclick="loadRandomTrack('B')" class="dj-btn px-3 py-2 rounded text-xs text-pink-400">Random</button>
+                </div>
+
+                <div class="flex justify-center mb-6 relative">
+                    <div id="platter-B" class="turntable-platter" style="box-shadow: 0 0 50px rgba(255, 0, 255, 0.3);" onmousedown="startScratch('B')" onmouseup="stopScratch('B')" onmouseleave="stopScratch('B')" onmousemove="doScratch('B', event)">
+                        <div class="vinyl-grooves"></div>
+                        <div class="vinyl-label" style="background: linear-gradient(135deg, #ff00ff, #ffff00);"><div class="spindle-hole"></div></div>
+                    </div>
+                    <div id="tonearm-B" class="tone-arm"></div>
+                </div>
+
+                <div class="text-center mb-4">
+                    <div id="track-info-B" class="text-sm font-bold">Ready</div>
+                    <div class="text-xs text-pink-600 font-mono mt-1" id="time-B">00:00 / 00:00</div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <button onclick="togglePlay('B')" id="play-B" class="dj-btn py-3 rounded-lg font-bold text-pink-400">Play</button>
+                    <button onclick="cue('B')" class="dj-btn py-3 rounded-lg font-bold text-yellow-400">Cue</button>
+                    <button onclick="stop('B')" class="dj-btn py-3 rounded-lg font-bold text-red-400">Stop</button>
+                </div>
+
+                <div class="flex items-center gap-3 bg-black/30 p-3 rounded-lg">
+                    <span class="text-xs text-gray-500">Pitch</span>
+                    <input type="range" id="pitch-B" min="0.5" max="1.5" step="0.01" value="1" class="flex-1 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer" oninput="adjustPitch('B', this.value)">
+                    <span class="text-xs font-mono text-pink-400 w-12 text-right" id="pitch-val-B">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Waveform -->
+        <div class="glass-panel rounded-xl p-4 border border-gray-700">
+            <div class="waveform h-20 rounded-lg relative bg-black/50" id="waveform-display"></div>
+        </div>
+
+        <!-- Queue -->
+        <div class="glass-panel rounded-2xl p-6 border border-gray-700">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-orbitron font-bold text-white">Queue</h3>
+                <button onclick="clearQueue()" class="text-xs text-red-400">Clear</button>
+            </div>
+            <div class="space-y-2 max-h-48 overflow-y-auto scrollbar-hide" id="queue-container">
+                <div class="text-center text-gray-600 py-8 text-sm">Click Start to load tracks</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Library Panel -->
+    <div id="library-panel" class="fixed right-0 top-0 h-full w-80 bg-gray-900/95 backdrop-blur-xl border-l border-cyan-500/30 transform translate-x-full transition-transform duration-300 z-50 flex flex-col">
+        <div class="p-6 border-b border-gray-800 flex justify-between items-center">
+            <h2 class="text-xl font-orbitron font-bold text-cyan-400">Library</h2>
+            <button onclick="toggleLibrary()" class="text-gray-500 hover:text-white">✕</button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-2" id="library-list"></div>
+    </div>
+
+    <div id="players-container"></div>
+
+    <script>
+        const demoTracks = [
+            { id: 'dQw4w9WgXcQ', title: 'Never Gonna Give You Up', artist: 'Rick Astley' },
+            { id: 'fJ9rUzIMcZQ', title: 'Bohemian Rhapsody', artist: 'Queen' },
+            { id: '9bZkp7q19f0', title: 'Gangnam Style', artist: 'PSY' },
+            { id: 'kJQP7kiw5Fk', title: 'Despacito', artist: 'Luis Fonsi' },
+            { id: 'RgKAFK5djSk', title: 'See You Again', artist: 'Wiz Khalifa' },
+            { id: 'OPf0YbXqDm0', title: 'Uptown Funk', artist: 'Mark Ronson' },
+            { id: 'nfWlot6h_JM', title: 'Shake It Off', artist: 'Taylor Swift' },
+            { id: 'hT_nvWreIhg', title: 'Counting Stars', artist: 'OneRepublic' }
+        ];
+
+        let currentQueue = [];
+        let appStarted = false;
+        let ytAPIReady = false;
+
+        const decks = {
+            A: { player: null, videoId: null, playing: false, pitch: 1, cuePoint: 0, ready: false },
+            B: { player: null, videoId: null, playing: false, pitch: 1, cuePoint: 0, ready: false }
+        };
+
+        // Load YouTube API
+        function loadYouTubeAPI() {
+            const tag = document.createElement('script');
+            tag.src = "https://www.youtube.com/iframe_api";
+            document.head.appendChild(tag);
+        }
+
+        function onYouTubeIframeAPIReady() {
+            ytAPIReady = true;
+        }
+
+        loadYouTubeAPI();
+
+        // Start Button
+        document.getElementById('start-btn').addEventListener('click', async function() {
+            if (appStarted) return;
+
+            this.style.display = 'none';
+            document.getElementById('loading-indicator').classList.remove('hidden');
+
+            // Wait for YouTube API to be ready
+            let attempts = 0;
+            while (!ytAPIReady && attempts < 50) {
+                await new Promise(r => setTimeout(r, 100));
+                attempts++;
+            }
+
+            appStarted = true;
+            initVUMeters();
+            initWaveform();
+            currentQueue = [...demoTracks];
+            renderQueue();
+            renderLibrary();
+
+            // Initial load
+            prepareDeck('A', demoTracks[0]);
+            prepareDeck('B', demoTracks[1]);
+
+            document.getElementById('start-screen').classList.add('hidden');
+            startVisualization();
+        });
+
+        function prepareDeck(deck, track) {
+            const container = document.getElementById('players-container');
+
+            if (decks[deck].player) {
+                try { decks[deck].player.destroy(); } catch(e) {}
+            }
+
+            // Create a new div for the player
+            const div = document.createElement('div');
+            div.id = `player-${deck}`;
+            div.className = 'youtube-player';
+            container.appendChild(div);
+
+            decks[deck].videoId = track.id;
+            decks[deck].ready = false;
+
+            document.getElementById(`track-info-${deck}`).textContent = track.title;
+
+            decks[deck].player = new YT.Player(`player-${deck}`, {
+                height: '1',
+                width: '1',
+                videoId: track.id,
+                playerVars: { autoplay: 0, controls: 0, disablekb: 1, enablejsapi: 1 },
+                events: {
+                    onReady: (e) => {
+                        decks[deck].ready = true;
+                        e.target.setVolume(100);
+                        updateTimeDisplay(deck);
+                    },
+                    onStateChange: (e) => onPlayerStateChange(e, deck)
+                }
+            });
+        }
+
+        function onPlayerStateChange(event, deck) {
+            const platter = document.getElementById(`platter-${deck}`);
+            const tonearm = document.getElementById(`tonearm-${deck}`);
+            const playBtn = document.getElementById(`play-${deck}`);
+
+            if (event.data === YT.PlayerState.PLAYING) {
+                platter.classList.add('spinning');
+                // tonearm class 'playing' removed in favor of JS rotation
+                playBtn.classList.add('active');
+                playBtn.textContent = 'Pause';
+                decks[deck].playing = true;
+                decks[deck].player.setPlaybackRate(decks[deck].pitch);
+            } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+                platter.classList.remove('spinning');
+                playBtn.classList.remove('active');
+                playBtn.textContent = 'Play';
+                decks[deck].playing = false;
+            }
+        }
+
+        function togglePlay(deck) {
+            if (!decks[deck].player || !decks[deck].ready) return;
+
+            try {
+                if (decks[deck].playing) {
+                    decks[deck].player.pauseVideo();
+                } else {
+                    decks[deck].player.playVideo();
+                    decks[deck].player.setPlaybackRate(decks[deck].pitch);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // --- Implementation of missing functions ---
+
+        function toggleLibrary() {
+            const panel = document.getElementById('library-panel');
+            panel.classList.toggle('translate-x-full');
+        }
+
+        function renderLibrary() {
+            const list = document.getElementById('library-list');
+            list.innerHTML = demoTracks.map(track => `
+                <div class="playlist-item p-3 rounded flex justify-between items-center cursor-pointer" onclick="addToQueue('${track.id}')">
+                    <div>
+                        <div class="font-bold text-sm text-white">${track.title}</div>
+                        <div class="text-xs text-gray-400">${track.artist}</div>
+                    </div>
+                    <button class="text-xs bg-cyan-900 text-cyan-400 px-2 py-1 rounded hover:bg-cyan-800">Add</button>
+                </div>
+            `).join('');
+        }
+
+        function addToQueue(id) {
+            const track = demoTracks.find(t => t.id === id);
+            if(track) {
+                currentQueue.push(track);
+                renderQueue();
+            }
+        }
+
+        function renderQueue() {
+            const container = document.getElementById('queue-container');
+            if(currentQueue.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-600 py-8 text-sm">Queue is empty</div>';
+                return;
+            }
+            container.innerHTML = currentQueue.map((track, index) => `
+                <div class="playlist-item p-2 rounded flex justify-between items-center group">
+                    <div class="truncate flex-1">
+                        <span class="text-xs text-cyan-400 mr-2">${index + 1}</span>
+                        <span class="text-sm text-gray-300">${track.title}</span>
+                    </div>
+                    <div class="opacity-0 group-hover:opacity-100 flex gap-2">
+                        <button onclick="loadTrackToDeck('A', '${track.id}')" class="text-xs text-cyan-400 hover:text-white">A</button>
+                        <button onclick="loadTrackToDeck('B', '${track.id}')" class="text-xs text-pink-400 hover:text-white">B</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function loadTrackToDeck(deck, id) {
+             const track = demoTracks.find(t => t.id === id);
+             if(track) prepareDeck(deck, track);
+        }
+
+        function loadRandomTrack(deck) {
+            const track = demoTracks[Math.floor(Math.random() * demoTracks.length)];
+            prepareDeck(deck, track);
+        }
+
+        function adjustPitch(deck, value) {
+            decks[deck].pitch = parseFloat(value);
+            document.getElementById(`pitch-val-${deck}`).textContent = ((value - 1) * 100).toFixed(0) + '%';
+            if(decks[deck].player && decks[deck].ready) {
+                decks[deck].player.setPlaybackRate(decks[deck].pitch);
+            }
+        }
+
+        function cue(deck) {
+            if(!decks[deck].player || !decks[deck].ready) return;
+            decks[deck].player.pauseVideo();
+            decks[deck].player.seekTo(decks[deck].cuePoint, true);
+            decks[deck].playing = false;
+        }
+
+        function stop(deck) {
+             if(!decks[deck].player || !decks[deck].ready) return;
+             decks[deck].player.pauseVideo();
+             decks[deck].player.seekTo(0, true);
+             decks[deck].playing = false;
+        }
+
+        function formatTime(seconds) {
+            if(!seconds) return "00:00";
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function updateTimeDisplay(deck) {
+            if(!decks[deck].player || !decks[deck].ready) return;
+            try {
+                const current = decks[deck].player.getCurrentTime();
+                const total = decks[deck].player.getDuration();
+                document.getElementById(`time-${deck}`).textContent = `${formatTime(current)} / ${formatTime(total)}`;
+
+                // Update Tone Arm
+                const percent = total > 0 ? (current / total) * 100 : 0;
+                // -45deg to -15deg range (30 deg span)
+                const angle = -45 + (percent * 0.3);
+                const tonearm = document.getElementById(`tonearm-${deck}`);
+                if (tonearm) {
+                     tonearm.style.transform = `rotate(${angle}deg)`;
+                }
+            } catch(e) {}
+        }
+
+        function clearQueue() {
+            currentQueue = [];
+            renderQueue();
+        }
+
+        function initVUMeters() {
+            // Dummy initialization
+        }
+
+        function initWaveform() {
+             // Dummy
+        }
+
+        function startVisualization() {
+            if (!appStarted) return;
+            requestAnimationFrame(startVisualization);
+            updateTimeDisplay('A');
+            updateTimeDisplay('B');
+
+            // Randomly animate waveform bar heights for effect
+            const bars = document.querySelectorAll('.waveform-bar');
+            if (bars.length === 0) {
+                 const container = document.getElementById('waveform-display');
+                 if(container && container.children.length === 0) {
+                     // Create bars
+                     for(let i=0; i<50; i++) {
+                         const bar = document.createElement('div');
+                         bar.className = 'waveform-bar';
+                         bar.style.left = `${i * 2}%`;
+                         bar.style.height = '10%';
+                         container.appendChild(bar);
+                     }
+                 }
+            } else {
+                bars.forEach(bar => {
+                    if (Math.random() > 0.8) {
+                        bar.style.height = `${Math.random() * 100}%`;
+                    }
+                });
+            }
+        }
+
+        // Scratching
+        let isScratching = { A: false, B: false };
+        let lastMouseY = 0;
+
+        function startScratch(deck) {
+            isScratching[deck] = true;
+        }
+
+        function stopScratch(deck) {
+            if(isScratching[deck]) {
+                isScratching[deck] = false;
+                if(decks[deck].playing && decks[deck].player) {
+                     decks[deck].player.playVideo();
+                }
+            }
+        }
+
+        function doScratch(deck, event) {
+            if(!isScratching[deck]) return;
+
+            // prevent default drag behavior
+            event.preventDefault();
+
+            /*
+               A real scratch implementation with YouTube API is difficult due to latency.
+               We will just simulate it by pausing and maybe seeking slightly if we wanted to be fancy,
+               but standard YouTube iframe API doesn't support 'scratching'.
+               We can just visual feedback.
+            */
+            if(decks[deck].player && decks[deck].playing) {
+                // decks[deck].player.pauseVideo();
+                // Don't spam pause, relying on 'startScratch'?
+                // Actually, let's just rotate the platter visually with mouse
+            }
+
+            const platter = document.getElementById(`platter-${deck}`);
+            // Calculate rotation based on mouse movement could be added here
+        }
+    </script>
+</body>
+</html>
